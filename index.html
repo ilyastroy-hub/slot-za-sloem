@@ -204,6 +204,35 @@ body.client .crew,body.client #brObjAct{display:none!important}
 #roleBadge{font-size:11px;font-weight:600;color:#ffd60a;margin-left:6px}
 .cnote{border:1px solid #3a3f4a;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px}
 .cnote img{max-width:100%;border-radius:8px}
+body:not(.ui2) #stepBar,body:not(.ui2) #nav2,body:not(.ui2) #stepFoot,body:not(.ui2) #wkPanel{display:none!important}
+body.ui2 nav:not(#nav2){display:none}
+body.ui2 #projBtn,body.ui2 #passBtn,body.ui2 #btnAdd,body.ui2 #brClose{display:none!important}
+body.ui2:not(.m-work) #undoBtn,body.ui2:not(.m-work) #redoBtn{display:none}
+body.ui2.m-work #nav2,body.ui2:not(.m-work) #stepBar,body.ui2:not(.m-work) #stepFoot{display:none!important}
+body.ui2 #browser{bottom:calc(54px + env(safe-area-inset-bottom))}
+#nav2{display:flex;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+#nav2 button{flex:1;border:0;border-radius:0;background:transparent;min-height:54px;color:var(--mut);font-weight:600;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+#nav2 button b{font-size:20px;font-weight:400;line-height:1}
+#nav2 button.active{color:var(--acc)}
+#stepBar{background:var(--panel);border-bottom:1px solid var(--line);padding:6px 10px 8px;display:flex;flex-direction:column;gap:6px}
+#crumb{display:flex;align-items:center;gap:8px}
+#crumb button{min-width:40px;min-height:36px}
+#stCrumb{flex:1;font-size:13px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#stProg{display:flex;gap:4px}
+#stProg button{flex:1;min-height:30px;padding:0;font-size:12px;font-weight:700;border-radius:8px}
+#stProg button.d{background:#2e9e5b;color:#fff;border-color:#2e9e5b}
+#stProg button.c{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+#stLbl{font-size:12px;color:var(--mut)}#stLbl b{display:block;font-size:16px;color:var(--fg);margin-top:1px}
+#stSeg{display:flex;gap:6px}#stSeg button{flex:1;min-height:34px}#stSeg button.on{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+#stepFoot{background:var(--panel);border-top:1px solid var(--line);padding:6px 10px calc(8px + env(safe-area-inset-bottom))}
+#stFree{font-size:11px;color:var(--acc);text-align:center;padding-bottom:5px}
+#stepFoot .row{display:flex;gap:8px}#stepFoot .row button{min-height:46px;font-size:15px}#stPrev{width:96px}#stNext{flex:1}
+#wkPanel{position:absolute;inset:0;z-index:4;background:var(--bg);overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.stI{display:flex;align-items:center;gap:10px;padding:11px 12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;width:100%;text-align:left;min-height:48px}
+.stI i{width:24px;height:24px;border-radius:50%;background:var(--line);font-style:normal;text-align:center;line-height:24px;font-size:13px;flex:none}
+.stI i.d{background:#2e9e5b;color:#fff}.stI i.c{background:var(--acc);color:var(--accfg)}
+.stI span.r{margin-left:auto;color:var(--mut);font-size:12px}
+body.wkview #stProg,body.wkview #stLbl,body.wkview #stepFoot,body.wkview #stList{display:none!important}
 #brObjAct{display:flex;gap:6px;flex:1 1 100%;overflow-x:auto}
 #brObjAct:empty{display:none}
 #brObjAct button{white-space:nowrap}
@@ -273,6 +302,12 @@ body.client .crew,body.client #brObjAct{display:none!important}
     <button id="btnAdd" class="primary crew" aria-label="Добавить чертёж">+</button>
   </header>
   <div id="saveState"></div>
+  <div id="stepBar">
+    <div id="crumb"><button id="stBack" aria-label="К списку объектов">‹</button><span id="stCrumb"></span><button id="stList" aria-label="Все шаги">☰</button></div>
+    <div id="stProg"></div>
+    <div id="stLbl"></div>
+    <div id="stSeg" hidden><button id="stDraw">Чертёж</button><button id="stCam">Камера</button></div>
+  </div>
 
   <main>
     <section id="tab-draw" class="tab active">
@@ -370,6 +405,7 @@ body.client .crew,body.client #brObjAct{display:none!important}
     <section id="tab-data" class="tab">
       <div class="scroll" id="dataBody"></div>
     </section>
+    <div id="wkPanel" hidden></div>
   </main>
 
   <nav>
@@ -377,6 +413,8 @@ body.client .crew,body.client #brObjAct{display:none!important}
     <button data-tab="cam">Камера</button>
     <button data-tab="data">Данные</button>
   </nav>
+  <div id="stepFoot"><div id="stFree">Свободный режим: нажмите на номер шага</div><div class="row"><button id="stPrev">Назад</button><button id="stNext" class="primary">Дальше</button></div></div>
+  <div id="nav2"><button data-n="home"><b>▦</b>Объекты</button><button data-n="pass"><b>▤</b>Паспорт</button><button data-n="more"><b>⋯</b>Ещё</button></div>
 </div>
 
 <div id="browser" hidden>
@@ -744,6 +782,7 @@ const DB=(function(){
 /* ---------- Состояние ---------- */
 let ROLE=(function(){try{return localStorage.getItem('sloy-role')==='client'?'client':'crew';}catch(e){return 'crew';}})();
 function vo(p){return !!(p&&(p.viewOnly||ROLE==='client'));}
+const UI={on:false,mode:'',step:1,overview:false,sig:''};
 const S={dataSec:'project',lineW:1.5,preset:null,projects:[],cur:null,img:null,tool:'pan',draft:[],view:{s:1,tx:0,ty:0},needFit:false,lastType:'el',persistAsked:false,meas:[],layer:'rough',imgFin:null,finMode:false,blend:0.5};
 const ED={size:{w:0,h:0,d:1}};
 const CAM={stream:null,mode:'off',pts:[],T:null,adj:IDENT,size:null,frozen:false,alpha:0.85,ghost:0,probe:false,probeAt:null,hidden:new Set(),noRoutes:false,noAnch:false};
@@ -1921,8 +1960,15 @@ function partsCard(p){
   if(p.fin&&!RO()) c.append(el('button',{onclick:addPart},'Добавить ещё фото монтажа'));
   return c;
 }
+function uiCard(){
+  const on=uiPref()!=='old';
+  const c=el('div',{class:'card'},el('h2',null,'Вид приложения'),
+    el('div',{class:'mut'},on?'Сейчас новое меню: Объекты, Паспорт, Ещё, а внутри поверхности шаги. На широком экране всегда прежний вид.':'Сейчас прежнее меню с вкладками Чертёж, Камера, Данные.'),
+    el('button',{onclick:()=>{LS.set('sloy-ui',on?'old':'new');applyUi();if(UI.on) uiHome(); else switchTab('draw');toast(on?'Прежний вид':'Новое меню',2500);}},on?'Вернуть старый вид':'Включить новое меню'));
+  return c;
+}
 function storageCard(){
-  return el('div',{style:'display:contents'},roleCard(),offlineCard(),
+  return el('div',{style:'display:contents'},roleCard(),uiCard(),offlineCard(),
     el('div',{class:'card'},el('h2',null,'Где хранятся данные'),
       el('div',{class:'mut'},DB.ok
         ?'Чертежи и трассы лежат в памяти браузера на этом телефоне. Страница не отправляет их в сеть. Браузер может очистить память, если долго не открывать сайт, поэтому время от времени делайте копию в файл.'
@@ -3175,9 +3221,10 @@ async function moveSurface(p){
   await histBatch('Перенос в «'+(v.room.trim()||'без комнаты')+'»',ps,async()=>{for(const x of ps){x.obj=v.obj.trim();x.level=v.level.trim();x.room=v.room.trim();x.updated=Date.now();try{await DB.put(x);}catch(e){}}});
   renderAll();
 }
-function openWall(p){closeBrowser();if(S.cur!==p) setCurrent(p);switchTab('draw');}
+function openWall(p){if(UI.on){uiEnter(p,{overview:true});return;}closeBrowser();if(S.cur!==p) setCurrent(p);switchTab('draw');}
 function openBrowser(){BR.q='';BR.kind='all';BR.room='*';BR.obj='*';$('#brQ').value='';renderBrowser();$('#browser').hidden=false;}
-function closeBrowser(){$('#browser').hidden=true;}
+function closeBrowser(){if(UI.on&&UI.mode==='home') return;$('#browser').hidden=true;}
+function uiHideBrowser(){$('#browser').hidden=true;}
 async function renameGroup(obj,room,level){
   level=level||'';
   const isRoom=room!==null,cur=isRoom?room:obj;
@@ -3215,7 +3262,7 @@ $('#brClose').addEventListener('click',closeBrowser);
 $('#brAdd').addEventListener('click',()=>{closeBrowser();addWallMenu();});
 
 /* ---------- Офлайн и установка ---------- */
-const APP_VERSION='8.0';
+const APP_VERSION='8.1';
 const OFF={sw:'checking',cached:false,persisted:null};
 const INST={evt:null};
 async function refreshOffline(){
@@ -3270,6 +3317,10 @@ function offlineCard(){
 /* ---------- Вкладки и запуск ---------- */
 const wideMq=window.matchMedia?matchMedia('(min-width:700px) and (orientation:landscape),(min-width:1000px)'):{matches:false};
 function switchTab(name){
+  if(UI.on){
+    if(name==='data'){uiMode('more');UI.overview=false;$('#wkPanel').hidden=true;uiHideBrowser();}
+    else if((name==='draw'||name==='cam')&&UI.mode!=='work') uiSilent();
+  }
   const wasData=name==='data';
   if(wasData&&wideMq.matches) name='draw';
   clearTimeout(toastT);$('#toast').hidden=true;
@@ -3282,7 +3333,125 @@ function switchTab(name){
     if(name==='data'||wasData||wideMq.matches){renderData();refreshOffline().then(c=>{if(c) offlineChanged();});}
   });
 }
-$$('nav button').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
+$$('nav button[data-tab]').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
+/* ---------- Меню 8.1: список объектов, шаги, Паспорт, Ещё ---------- */
+const STEPS=[['Снять','Фото открытой поверхности'],['Опоры','Отметьте 2–4 опорные точки'],['Трассы','Обведите кабели и трубы'],['Масштаб','Расстояние между A и B'],['Отделка','Снимок после ремонта и наложение'],['Паспорт','Выдайте результат']];
+function uiPref(){return LS.get('sloy-ui')||(location.hash==='#test'?'old':'new');}
+function applyUi(){
+  const on=uiPref()!=='old'&&!wideMq.matches;
+  UI.on=on;document.body.classList.toggle('ui2',on);
+  if(!on){['m-home','m-work','m-more','wkview'].forEach(c=>document.body.classList.remove(c));UI.mode='';$('#wkPanel').hidden=true;}
+  $('#brHead h2').textContent=on?'Объекты':'Каталог';
+}
+function uiMode(m){
+  UI.mode=m;const b=document.body.classList;b.toggle('m-home',m==='home');b.toggle('m-work',m==='work');b.toggle('m-more',m==='more');
+  $$('#nav2 button').forEach(x=>x.classList.toggle('active',(m==='home'&&x.dataset.n==='home')||(m==='more'&&x.dataset.n==='more')));
+}
+function uiHome(){
+  if(!UI.on) return;
+  UI.overview=false;$('#wkPanel').hidden=true;UI.sig='';
+  if(CAM.mode!=='off') camStop();
+  uiMode('home');renderBrowser();$('#browser').hidden=false;
+}
+const stepDone=(p,n)=>n===1?!!p.img:n===2?p.anchors.length>=2:n===3?p.routes.length>0:n===4?p.scaleCm>0:n===5?!!p.fin:false;
+function stepRec(p){for(let n=1;n<=5;n++) if(!stepDone(p,n)) return n;return 6;}
+function stepNote(p,n){
+  if(n===1) return p.img?'готово':'';
+  if(n===2) return p.anchors.length?pl3(p.anchors.length,'точка','точки','точек'):'нет точек';
+  if(n===3) return p.routes.length?pl3(p.routes.length,'трасса','трассы','трасс'):'нет трасс';
+  if(n===4) return p.scaleCm>0?fmtLen(p.scaleCm):'не задан';
+  if(n===5) return p.fin?(alignInfo(p)?'совмещено':'нужны опоры'):'нет снимка';
+  return '';
+}
+function uiEnter(p,opts){
+  if(!UI.on) return;
+  if(p&&S.cur!==p) setCurrent(p);
+  const q=S.cur;if(!q) return;
+  uiHideBrowser();
+  const simple=vo(q);document.body.classList.toggle('wkview',simple);
+  uiMode('work');UI.sig='';
+  if(simple){UI.overview=false;setLayer(q.fin&&alignInfo(q)?'blend':'rough');switchTab('draw');uiRender();return;}
+  UI.step=stepRec(q);UI.overview=!!(opts&&opts.overview);
+  switchTab('draw');uiRender();
+}
+function uiSilent(){
+  const q=S.cur;if(!q) return;
+  uiHideBrowser();
+  document.body.classList.toggle('wkview',vo(q));
+  uiMode('work');UI.sig='';UI.overview=false;
+  UI.step=S.layer!=='rough'?5:S.tool==='anchor'?2:S.tool==='route'?3:stepRec(q);
+  if(!vo(q)&&UI.step===2&&S.tool==='pan') setTool('anchor');
+}
+function goStep(n){
+  const p=S.cur;if(!p||vo(p)) return;
+  UI.step=n;UI.overview=false;UI.sig='';
+  if(n<=4) setLayer('rough');
+  if(n===2) setTool('anchor'); else if(n===3) setTool('route'); else if(n<=4) setTool('pan');
+  if(n===5){if(p.fin) setLayer(alignInfo(p)?'blend':'fin'); else setLayer('rough'); setTool('pan');}
+  if(!$('#tab-draw').classList.contains('active')) switchTab('draw');
+  uiRender();
+}
+function uiRender(){
+  if(!UI.on||UI.mode!=='work') return;
+  const p=S.cur;if(!p) return;
+  const simple=vo(p),camOn=$('#tab-cam').classList.contains('active');
+  const sig=[UI.step,UI.overview,simple,camOn,p.id,p.anchors.length,p.routes.length,p.scaleCm,!!p.fin,S.layer,p.name,p.obj,p.level,p.room].join('|');
+  if(sig===UI.sig) return;UI.sig=sig;
+  $('#stCrumb').textContent=[p.obj,p.level,p.room,p.name].filter(Boolean).join(' › ')||p.name;
+  const pr=$('#stProg');pr.replaceChildren();
+  for(let n=1;n<=6;n++){const d=n<6&&stepDone(p,n);pr.append(el('button',{class:(UI.step===n&&!UI.overview)?'c':(d?'d':''),'aria-label':'Шаг '+n+': '+STEPS[n-1][0],onclick:()=>goStep(n)},String(n)));}
+  const n=UI.step;
+  $('#stLbl').replaceChildren(UI.overview?el('b',null,'Где остановились'):document.createTextNode('Шаг '+n+' из 6'),...(UI.overview?[]:[el('b',null,STEPS[n-1][1])]));
+  const seg=$('#stSeg');seg.hidden=!(simple||(n===5&&!UI.overview));
+  $('#stDraw').className=camOn?'':'on';$('#stCam').className=camOn?'on':'';
+  // подвал
+  const rec=stepRec(p);let prev,nextT,nextF;
+  if(UI.overview){prev=['К списку',()=>uiHome()];nextT='Продолжить: шаг '+rec;nextF=()=>goStep(rec);}
+  else{
+    prev=n>1?['Назад',()=>goStep(n-1)]:['К списку',()=>uiHome()];
+    if(n===1){nextT='Дальше: опоры';nextF=()=>goStep(2);}
+    else if(n===2){nextT='Дальше: трассы';nextF=()=>goStep(3);}
+    else if(n===3){nextT='Дальше: масштаб';nextF=()=>goStep(4);}
+    else if(n===4){
+      if(p.scaleCm>0){nextT='Дальше: отделка';nextF=()=>goStep(5);}
+      else if(p.anchors.length<2){nextT='Сначала опоры';nextF=()=>goStep(2);}
+      else{nextT='Задать масштаб';nextF=async()=>{await askScale();UI.sig='';uiRender();};}
+    }
+    else if(n===5){
+      if(!p.fin){nextT='Снять после отделки';nextF=()=>startFin();}
+      else{nextT='Дальше: паспорт';nextF=()=>goStep(6);}
+    }
+    else{nextT='Готово';nextF=()=>uiHome();}
+  }
+  $('#stPrev').textContent=prev[0];$('#stPrev').onclick=prev[1];
+  $('#stNext').textContent=nextT;$('#stNext').onclick=nextF;
+  // панель поверх чертежа
+  const wk=$('#wkPanel');wk.replaceChildren();
+  if(UI.overview&&!simple){
+    wk.append(el('div',{class:'banner'},'Продолжить с шага '+rec+': '+STEPS[rec-1][1].toLowerCase()));
+    STEPS.forEach((t,i)=>{const k=i+1,d=k<6&&stepDone(p,k);
+      wk.append(el('button',{class:'stI',onclick:()=>goStep(k)},el('i',{class:k===rec?'c':(d?'d':'')},d?'✓':String(k)),el('b',null,k+' '+t[0]),el('span',{class:'r'},stepNote(p,k))));});
+    wk.hidden=false;
+  }else if(!simple&&n===6){
+    wk.append(el('div',{class:'card'},el('h2',null,'Что готово'),...[1,2,3,4,5].map(k=>el('div',{class:'mut'},(stepDone(p,k)?'✓ ':'○ ')+STEPS[k-1][0]+': '+stepNote(p,k)))),
+      el('div',{class:'mut'},'Паспорт можно собрать и с неполными данными: в нём будет то, что есть.'));
+    wk.append(el('button',{class:'primary',onclick:()=>openPassport(p.obj||'',p.room||'',p.level||'')},'Паспорт по помещениям (PDF)'),
+      el('button',{onclick:()=>reportDialog()},'PDF только этой поверхности'),
+      el('button',{onclick:()=>openStickers(p.obj||'')},'Наклейки с QR'),
+      el('button',{onclick:()=>uiHome()},'К следующей поверхности'));
+    wk.hidden=false;
+  }else wk.hidden=true;
+}
+$('#stBack').addEventListener('click',()=>uiHome());
+$('#stList').addEventListener('click',()=>{if(CAM.mode!=='off') camStop();if(!$('#tab-draw').classList.contains('active')) switchTab('draw');UI.overview=true;UI.sig='';uiRender();});
+$('#stDraw').addEventListener('click',()=>{if(!$('#tab-draw').classList.contains('active')) switchTab('draw');UI.sig='';uiRender();});
+$('#stCam').addEventListener('click',()=>{switchTab('cam');UI.sig='';uiRender();});
+$$('#nav2 button').forEach(b=>b.addEventListener('click',()=>{
+  const k=b.dataset.n;
+  if(k==='home') uiHome(); else if(k==='pass') openPassport(); else switchTab('data');
+}));
+setInterval(()=>{try{uiRender();}catch(e){}},400);
+if(wideMq.addEventListener) wideMq.addEventListener('change',()=>{applyUi();if(UI.on) uiHome(); else {closeBrowser();}});
 if(wideMq.addEventListener) wideMq.addEventListener('change',()=>{const a=document.querySelector('.tab.active');switchTab(a?a.id.slice(4):'draw');});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&CAM.mode!=='off') camStop();if(document.hidden&&cap.stream) capClose();});
 
@@ -3306,9 +3475,10 @@ if(typeof ResizeObserver!=='undefined'){
   const last=LS.get('sloy-last');
   ED.size=fitCanvas(cv);
   setCurrent(S.projects.find(p=>p.id===last)||S.projects[S.projects.length-1]||null);
+  applyUi();if(UI.on) uiHome();
   setSaveState(DB.ok?'':'Хранилище недоступно: данные пропадут при закрытии страницы.');
   registerSW();refreshOffline().then(c=>{if(c) offlineChanged();});
-  if(location.hash==='#test'&&(location.protocol==='file:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')) window.__t={S,ED,alignInfo,applySim,edToScr,sibs};
+  if(location.hash==='#test'&&(location.protocol==='file:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')) window.__t={S,ED,alignInfo,applySim,edToScr,sibs,UI,goStep,uiHome};
   if(!LS.get('sloy-ack')){
     await modal({title:'Важно',text:'Приложение показывает сети по вашему чертежу и ориентировочно. Сети могли быть перенесены при ремонте, а наложение на камере имеет погрешность в несколько сантиметров. Перед сверлением всегда проверяйте стену кабелеискателем. Чертежи хранятся только на этом телефоне.',ok:'Понятно',cancel:null});
     LS.set('sloy-ack','1');
