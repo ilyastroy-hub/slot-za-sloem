@@ -370,6 +370,7 @@ body.wkview #stProg,body.wkview #stLbl,body.wkview #stepFoot,body.wkview #stList
         <video id="vid" playsinline muted autoplay></video>
         <canvas id="ov"></canvas>
         <div id="camHint" hidden></div>
+        <button id="camManual" hidden>Вручную, без опорных точек</button>
         <canvas id="refCv" width="1" height="1" hidden></canvas>
         <div id="probeOut" hidden></div>
         <div id="camOff" class="empty">
@@ -395,7 +396,7 @@ body.wkview #stProg,body.wkview #stLbl,body.wkview #stepFoot,body.wkview #stList
           </select>
         </div>
         <label class="slider">Яркость трасс <input type="range" id="alpha" min="20" max="100" value="85"></label>
-        <label class="slider">Просвет стены (снимок монтажа) <input type="range" id="ghost" min="0" max="100" value="0"></label>
+        <label class="slider">Прозрачность фото монтажа (вправо: фото виднее) <input type="range" id="ghost" min="0" max="100" value="0"></label>
         <div class="mut">Что показывать</div>
         <div id="camLayers" class="row"></div>
         <div id="chips" class="chips"></div>
@@ -785,7 +786,7 @@ function vo(p){return !!(p&&(p.viewOnly||ROLE==='client'));}
 const UI={on:false,mode:'',step:1,overview:false,sig:''};
 const S={dataSec:'project',lineW:1.5,preset:null,projects:[],cur:null,img:null,tool:'pan',draft:[],view:{s:1,tx:0,ty:0},needFit:false,lastType:'el',persistAsked:false,meas:[],layer:'rough',imgFin:null,finMode:false,blend:0.5};
 const ED={size:{w:0,h:0,d:1}};
-const CAM={stream:null,mode:'off',pts:[],T:null,adj:IDENT,size:null,frozen:false,alpha:0.85,ghost:0,probe:false,probeAt:null,hidden:new Set(),noRoutes:false,noAnch:false};
+const CAM={stream:null,mode:'off',pts:[],T:null,adj:IDENT,size:null,frozen:false,alpha:0.85,ghost:0,probe:false,probeAt:null,hidden:new Set(),noRoutes:false,noAnch:false,free:false};
 const LETTERS=['A','B','C','D'];
 const routeColor=r=>(r&&HEXC.test(r.color||'')?r.color:(TYPES[r&&r.type]||TYPES.other).color);
 const kindOf=p=>KINDS[p&&p.kind]||KINDS.wall;
@@ -2004,10 +2005,14 @@ function updateCamUI(){
     const i=CAM.pts.length,a=S.cur.anchors[i];
     hint.textContent='Шаг '+(i+1)+' из '+S.cur.anchors.length+'. Наведите камеру на стену и коснитесь точки '+LETTERS[i]+(a&&a.name?' («'+a.name+'»)':'')+'.'+(refReady(S.cur)?' Подсказка внизу слева: снимок после отделки, нужная точка обведена.':'');
     hint.hidden=false;
+  }else if(CAM.mode==='live'&&CAM.free){
+    hint.textContent='Совместите фото с стеной: один палец — сдвиг, два — масштаб и поворот. Прозрачность — ползунок ниже.';
+    hint.hidden=false;
   }else if(CAM.mode==='live'){
     hint.textContent=CAM.probe?'Проверка точки: коснитесь места, где собираетесь сверлить. Подгонка перетаскиванием по-прежнему работает.':'Подгонка: один палец — сдвиг, два пальца — масштаб и поворот. Наложение не следует за телефоном: после движения привяжите заново.';
     hint.hidden=false;
   }else hint.hidden=true;
+  $('#camManual').hidden=CAM.mode!=='align';
   $('#camFreeze').textContent=CAM.frozen?'Продолжить':'Стоп-кадр';
   $('#camProbe').classList.toggle('on',CAM.probe);
   drawRef();
@@ -2038,6 +2043,7 @@ function refitCam(){
   if(n.w<1||n.h<1) return;
   CAM.size=n;
   if(CAM.mode==='live'&&old&&(Math.abs(old.w-n.w)>n.w*0.03||Math.abs(old.h-n.h)>n.h*0.03)){
+    if(CAM.free){camManual();return;}
     CAM.mode='align';CAM.pts=[];toast('Размер экрана изменился. Привяжите чертёж заново.',3500);updateCamUI();
   }
   camDraw();
@@ -2045,10 +2051,6 @@ function refitCam(){
 async function camStart(){
   const p=S.cur;
   if(!p){toast('Сначала загрузите чертёж');return;}
-  if(p.anchors.length<2){
-    await modal({title:'Нужны опорные точки',text:'На вкладке «Чертёж» отметьте инструментом «Опора» минимум 2 точки, которые легко найти в помещении: угол стены, розетку, косяк двери.',ok:'Понятно',cancel:null});
-    return;
-  }
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
     await modal({title:'Камера недоступна',text:'Страница должна быть открыта по защищённой ссылке (https://), а не как файл с телефона.',ok:'Понятно',cancel:null});
     return;
@@ -2063,12 +2065,20 @@ async function camStart(){
   }
   vid.srcObject=CAM.stream;
   try{await vid.play();}catch(e){}
-  CAM.mode='align';CAM.pts=[];CAM.frozen=false;CAM.T=null;CAM.adj=IDENT;
+  CAM.mode='align';CAM.pts=[];CAM.frozen=false;CAM.T=null;CAM.adj=IDENT;CAM.free=false;
   refitCam();updateCamUI();camDraw();
+  if(vo(S.cur)||S.cur.anchors.length<2){camManual();if(!vo(S.cur)) toast('Опорных точек меньше двух, поэтому фото монтажа наложено вручную. Для точной привязки отметьте опоры на чертеже.',6000);}
+}
+function camManual(){
+  const p=S.cur;if(!p||CAM.mode==='off'||!CAM.size) return;
+  const sz=CAM.size,k=Math.min(sz.w/p.w,sz.h/p.h);
+  CAM.T={a:k,b:0,tx:(sz.w-p.w*k)/2,ty:(sz.h-p.h*k)/2};CAM.adj=IDENT;CAM.pts=[];CAM.mode='live';CAM.free=true;CAM.probeAt=null;
+  if(!(CAM.ghost>0)){CAM.ghost=0.5;$('#ghost').value=50;}
+  updateCamUI();renderCamLayers();camDraw();
 }
 function camStop(){
   if(CAM.stream) CAM.stream.getTracks().forEach(t=>t.stop());
-  CAM.stream=null;vid.srcObject=null;CAM.mode='off';CAM.frozen=false;CAM.pts=[];CAM.probe=false;CAM.probeAt=null;
+  CAM.stream=null;vid.srcObject=null;CAM.mode='off';CAM.free=false;CAM.frozen=false;CAM.pts=[];CAM.probe=false;CAM.probeAt=null;
   updateCamUI();camDraw();
 }
 function camTap(p){
@@ -2093,7 +2103,8 @@ gestures(ov,{
 });
 $('#camStart').addEventListener('click',camStart);
 $('#camStop').addEventListener('click',camStop);
-$('#camRe').addEventListener('click',()=>{CAM.mode='align';CAM.pts=[];CAM.T=null;CAM.adj=IDENT;if(CAM.frozen){CAM.frozen=false;vid.play().catch(()=>{});}updateCamUI();camDraw();});
+$('#camRe').addEventListener('click',()=>{CAM.free=false;CAM.mode='align';CAM.pts=[];CAM.T=null;CAM.adj=IDENT;if(CAM.frozen){CAM.frozen=false;vid.play().catch(()=>{});}updateCamUI();camDraw();});
+$('#camManual').addEventListener('click',camManual);
 $('#camFreeze').addEventListener('click',()=>{
   if(CAM.frozen){CAM.frozen=false;vid.play().catch(()=>{});}
   else{CAM.frozen=true;vid.pause();}
@@ -3262,7 +3273,7 @@ $('#brClose').addEventListener('click',closeBrowser);
 $('#brAdd').addEventListener('click',()=>{closeBrowser();addWallMenu();});
 
 /* ---------- Офлайн и установка ---------- */
-const APP_VERSION='8.1';
+const APP_VERSION='8.2';
 const OFF={sw:'checking',cached:false,persisted:null};
 const INST={evt:null};
 async function refreshOffline(){
