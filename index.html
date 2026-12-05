@@ -306,6 +306,7 @@ body.wkview #stProg,body.wkview #stLbl,body.wkview #stepFoot,body.wkview #stList
     <div id="crumb"><button id="stBack" aria-label="К списку объектов">‹</button><span id="stCrumb"></span><button id="stList" aria-label="Все шаги">☰</button></div>
     <div id="stProg"></div>
     <div id="stLbl"></div>
+    <button id="stScale" hidden>Исправить масштаб</button>
     <div id="stSeg" hidden><button id="stDraw">Чертёж</button><button id="stCam">Камера</button></div>
   </div>
 
@@ -562,9 +563,16 @@ function rmsError(P,Q,T){
   return Math.sqrt(s/P.length);
 }
 // пикселей чертежа в одном сантиметре; масштаб задаётся расстоянием между опорами A и B
+function scalePair(p){
+  const n=p&&p.anchors?p.anchors.length:0;
+  let i=Number.isInteger(p&&p.scaleA)?p.scaleA:0,j=Number.isInteger(p&&p.scaleB)?p.scaleB:1;
+  if(!(i>=0&&j>=0&&i<n&&j<n&&i!==j)){i=0;j=1;}
+  return [i,j];
+}
+function scaleLbl(p){const [i,j]=scalePair(p);return 'ABCD'[i]+'–'+'ABCD'[j];}
 function pxPerCm(p){
   if(!p||!(p.scaleCm>0)||!p.anchors||p.anchors.length<2) return 0;
-  const a=p.anchors[0],b=p.anchors[1],d=Math.hypot(a.x-b.x,a.y-b.y);
+  const [i,j]=scalePair(p),a=p.anchors[i],b=p.anchors[j],d=Math.hypot(a.x-b.x,a.y-b.y);
   return d>1e-6?d/p.scaleCm:0;
 }
 
@@ -618,6 +626,7 @@ function sanitizeProject(o){
   const p={name:String(o.name||'Чертёж').slice(0,60),kind:Object.prototype.hasOwnProperty.call(KINDS,o.kind)?o.kind:'wall',group:/^[A-Za-z0-9_-]{1,40}$/.test(String(o.group||''))?String(o.group):'',obj:String(o.obj||'').slice(0,80),room:String(o.room||'').slice(0,60),level:String(o.level||'').slice(0,40),
     date:/^\d{4}-\d{2}-\d{2}$/.test(String(o.date||''))?o.date:'',
     scaleCm:(typeof o.scaleCm==='number'&&isFinite(o.scaleCm)&&o.scaleCm>0&&o.scaleCm<1e5)?o.scaleCm:0,
+    scaleA:Number.isInteger(o.scaleA)&&o.scaleA>=0&&o.scaleA<4?o.scaleA:0,scaleB:Number.isInteger(o.scaleB)&&o.scaleB>=0&&o.scaleB<4?o.scaleB:1,
     img:o.img,w:num(o.w,1,10000),h:num(o.h,1,10000),viewOnly:o.viewOnly===true,brand:sanitizeBrand(o.brand),routes:[],anchors:[],
     cnotes:(Array.isArray(o.cnotes)?o.cnotes:[]).slice(0,60).filter(x=>x&&typeof x.t==='string').map(x=>({id:uid(),t:x.t.slice(0,600),date:/^\d{4}-\d{2}-\d{2}$/.test(String(x.date||''))?x.date:'',img:(typeof x.img==='string'&&/^data:image\/jpeg;base64,/.test(x.img)&&x.img.length<9e5)?x.img:''}))};
   if(p.w*p.h>8e7) throw new Error('pixels');
@@ -695,7 +704,7 @@ function histLabel(a,b){
     if(js(a.fin.anchors)!==js(b.fin.anchors)) return 'Сдвинута точка на снимке отделки';
     if(js(a.fin.adj)!==js(b.fin.adj)) return 'Подгонка снимка';
   }
-  if(a.scaleCm!==b.scaleCm) return 'Изменён масштаб';
+  if(a.scaleCm!==b.scaleCm||a.scaleA!==b.scaleA||a.scaleB!==b.scaleB) return 'Изменён масштаб';
   if(['name','obj','room','kind','date'].some(k=>a[k]!==b[k])) return 'Изменены данные поверхности';
   return 'Изменение';
 }
@@ -1137,7 +1146,7 @@ const HINTS={
   pan:'Двигайте чертёж пальцем, масштаб — двумя пальцами. Касание трассы показывает подробности.',
   route:'Касайтесь по ходу трассы, чтобы ставить точки. Затем нажмите «Готово».',
   anchor:'Коснитесь точки, которую легко найти в помещении: угол стены, розетка, косяк двери. Нужно от 2 до 4.',
-  measure:'Коснитесь двух точек, чтобы измерить расстояние. Масштаб задаётся по опорам A и B.',
+  measure:'Коснитесь двух точек, чтобы измерить расстояние. Масштаб задаётся по двум выбранным опорам.',
   delete:'Коснитесь трассы или опорной точки, чтобы удалить.',
   adj:'Подгонка: один палец сдвигает монтаж относительно отделки, два пальца поворачивают и меняют масштаб. Кнопки выше поворачивают точнее.'
 };
@@ -1290,9 +1299,11 @@ function finAnchorTap(ix,iy,sx,sy){
 }
 function removeAnchor(p,a){
   const i=p.anchors.indexOf(a);if(i<0) return;
+  const pr=scalePair(p);
   p.anchors.splice(i,1);
   const msg=[];
-  if(i<2&&p.scaleCm){p.scaleCm=0;msg.push('Масштаб сброшен: задайте его по новым опорам A и B.');}
+  if(p.scaleCm&&pr.includes(i)){p.scaleCm=0;p.scaleA=0;p.scaleB=1;msg.push('Масштаб сброшен: задайте его по оставшимся опорам.');}
+  else if(p.scaleCm){p.scaleA=pr[0]>i?pr[0]-1:pr[0];p.scaleB=pr[1]>i?pr[1]-1:pr[1];}
   if(p.fin&&p.fin.anchors.length){p.fin.anchors=[];msg.push('Точки на снимке отделки сброшены, отметьте их заново.');}
   if(msg.length) toast(msg.join(' '),5000);
 }
@@ -1525,16 +1536,26 @@ async function askScale(){
   if(RO()){toast('Масштаб в этом файле не задан.',3500);return false;}
   const p=S.cur;if(!p) return false;
   if(p.anchors.length<2){
-    await modal({title:'Нужны две опорные точки',text:'Масштаб задаётся по расстоянию между опорами A и B. Отметьте их инструментом «Опора» и измерьте рулеткой расстояние между этими точками на стене.',ok:'Понятно',cancel:null});
+    await modal({title:'Нужны две опорные точки',text:'Масштаб задаётся по расстоянию между двумя опорами. Отметьте их инструментом «Опора» и измерьте рулеткой расстояние между этими точками на стене.',ok:'Понятно',cancel:null});
     return false;
   }
-  const v=await modal({title:'Масштаб',text:'Измерьте рулеткой по прямой расстояние на стене между опорами A'+(p.anchors[0].name?' («'+p.anchors[0].name+'»)':'')+' и B'+(p.anchors[1].name?' («'+p.anchors[1].name+'»)':'')+' и введите в сантиметрах. Для большой стены или фасада можно в метрах, например «12,5 м». Можно пропустить и задать позже во вкладке «Данные». Точность выше, если снимок сделан прямо перед стеной.',fields:[{key:'cm',label:'Расстояние A–B (см, или м: 12,5 м)',value:p.scaleCm?String(p.scaleCm):'',inputmode:'text',max:14}],ok:'Сохранить',cancel:'Позже'});
+  const opts=p.anchors.map((a,k)=>[String(k),'ABCD'[k]+(a.name?' («'+a.name+'»)':'')]);
+  const [i0,j0]=scalePair(p);
+  const v=await modal({title:'Масштаб',text:'Выберите две опорные точки, измерьте рулеткой по прямой расстояние между ними на стене и введите его в сантиметрах. Для большой стены или фасада можно в метрах, например «12,5 м». Лучше брать самые далёкие друг от друга точки. Значение можно исправить в любой момент. Точность выше, если снимок сделан прямо перед стеной.',fields:[
+    {key:'a',label:'Первая точка',type:'select',options:opts,value:String(i0)},
+    {key:'b',label:'Вторая точка',type:'select',options:opts,value:String(j0)},
+    {key:'cm',label:'Расстояние между ними (см, или м: 12,5 м)',value:p.scaleCm?String(p.scaleCm):'',inputmode:'text',max:14}],ok:'Сохранить',cancel:'Позже'});
   if(!v) return false;
+  const a=parseInt(v.a,10),b=parseInt(v.b,10);
+  if(!(a>=0&&b>=0&&a<p.anchors.length&&b<p.anchors.length)||a===b){toast('Выберите две разные точки',3500);return false;}
   const raw=String(v.cm).trim().toLowerCase().replace(',','.');
   const inM=/\d\s*(м|m)\s*$/.test(raw);
   const n=parseFloat(raw)*(inM?100:1);
-  if(!(n>0&&n<100000)){toast('Введите число больше нуля');return false;}
-  p.scaleCm=n;save();renderEditor();renderData();return true;
+  if(!(n>0&&n<100000)){toast('Введите число больше нуля',3000);return false;}
+  const dpx=Math.hypot(p.anchors[a].x-p.anchors[b].x,p.anchors[a].y-p.anchors[b].y);
+  p.scaleA=a;p.scaleB=b;p.scaleCm=n;save();renderEditor();renderData();
+  toast(dpx<Math.min(p.w,p.h)*0.15?'Масштаб задан, но точки близко друг к другу: длины будут неточными. Лучше взять более далёкие точки.':'Масштаб задан: '+'ABCD'[a]+'–'+'ABCD'[b]+' — '+fmtLen(n)+'.',5000);
+  return true;
 }
 const fileImg=$('#fileImg');
 const fileCam=$('#fileCam');
@@ -1868,7 +1889,7 @@ function helpCard(){
 function roughCard(p){
   const k=pxPerCm(p);
   return el('div',{class:'card'},el('h2',null,'5. Слой монтажа: снимок'),
-    el('div',{class:'mut'},k?'Масштаб: расстояние между A и B — '+fmtLen(p.scaleCm)+'.':'Масштаб не задан: длины и расстояния недоступны.'),
+    el('div',{class:'mut'},k?'Масштаб: расстояние '+scaleLbl(p)+' — '+fmtLen(p.scaleCm)+'.':'Масштаб не задан: длины и расстояния недоступны.'),
     el('div',{class:'row'},el('button',{onclick:askScale},k?'Изменить масштаб':'Задать масштаб'),
       el('button',{onclick:()=>cropDialog('rough')},'Обрезать')),
     el('div',{class:'mut'},p.w+' × '+p.h+' пикселей'));
@@ -2519,7 +2540,7 @@ async function wallPages(D,p,list){
   await D.close();D.open();
   put(D,title,{size:40,bold:true});
   if(wallSub(D,p)) put(D,wallSub(D,p),{size:26,color:'#344054'});
-  put(D,'Съёмка при монтаже: '+(fmtDate(p.date)||'дата не указана')+' · '+(k?'масштаб задан (расстояние A–B '+fmtLen(p.scaleCm)+')':'масштаб не задан'),{size:24,color:'#475467'});
+  put(D,'Съёмка при монтаже: '+(fmtDate(p.date)||'дата не указана')+' · '+(k?'масштаб задан (расстояние '+scaleLbl(p)+' '+fmtLen(p.scaleCm)+')':'масштаб не задан'),{size:24,color:'#475467'});
   D.y+=14;
   const im=await loadImg(p.img),maxW=PW-2*MG,maxH=800;
   const s=Math.min(maxW/p.w,maxH/p.h),dw=p.w*s,dh=p.h*s,x0=MG+(maxW-dw)/2,y0=D.y;
@@ -2534,7 +2555,7 @@ async function wallPages(D,p,list){
     await ensure(D,50+p.anchors.length*34);
     put(D,'Опорные точки',{size:30,bold:true});D.y+=4;
     p.anchors.forEach((a,i)=>put(D,LETTERS[i]+' — '+(a.name||'без названия'),{size:24}));
-    if(k) put(D,'Расстояние между A и B: '+fmtLen(p.scaleCm)+'.',{size:24,color:'#475467'});
+    if(k) put(D,'Расстояние между точками '+scaleLbl(p).replace('–',' и ')+': '+fmtLen(p.scaleCm)+'.',{size:24,color:'#475467'});
   }
   if(p.fin&&!(p.group&&D.finDone.has(p.group))){if(p.group) D.finDone.add(p.group);await finishPage(D,p,title,list);}
 }
@@ -2978,7 +2999,7 @@ function renderDataView(p,body){
     el('div',{class:'mut'},'Режим просмотра: правка отключена.'+(ROLE==='client'?'':' Чтобы вносить изменения, создайте редактируемую копию внизу.')+''),
     el('div',null,el('b',null,(roomTitle(p)?roomTitle(p)+' — ':'')+p.name)),
     el('div',{class:'mut'},'Съёмка при монтаже: '+(fmtDate(p.date)||'дата не указана')),
-    el('div',{class:'mut'},k?'Масштаб: расстояние между A и B — '+fmtLen(p.scaleCm)+'.':'Масштаб не задан: длины и расстояния недоступны.')));
+    el('div',{class:'mut'},k?'Масштаб: расстояние '+scaleLbl(p)+' — '+fmtLen(p.scaleCm)+'.':'Масштаб не задан: длины и расстояния недоступны.')));
   body.append(locationCard(p));
   if(p.brand){
     const c=el('div',{class:'card'},el('h2',null,'Исполнитель'));
@@ -3273,7 +3294,7 @@ $('#brClose').addEventListener('click',closeBrowser);
 $('#brAdd').addEventListener('click',()=>{closeBrowser();addWallMenu();});
 
 /* ---------- Офлайн и установка ---------- */
-const APP_VERSION='8.2';
+const APP_VERSION='8.3';
 const OFF={sw:'checking',cached:false,persisted:null};
 const INST={evt:null};
 async function refreshOffline(){
@@ -3346,7 +3367,7 @@ function switchTab(name){
 }
 $$('nav button[data-tab]').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
 /* ---------- Меню 8.1: список объектов, шаги, Паспорт, Ещё ---------- */
-const STEPS=[['Снять','Фото открытой поверхности'],['Опоры','Отметьте 2–4 опорные точки'],['Трассы','Обведите кабели и трубы'],['Масштаб','Расстояние между A и B'],['Отделка','Снимок после ремонта и наложение'],['Паспорт','Выдайте результат']];
+const STEPS=[['Снять','Фото открытой поверхности'],['Опоры','Отметьте 2–4 опорные точки'],['Трассы','Обведите кабели и трубы'],['Масштаб','Расстояние между двумя опорами'],['Отделка','Снимок после ремонта и наложение'],['Паспорт','Выдайте результат']];
 function uiPref(){return LS.get('sloy-ui')||(location.hash==='#test'?'old':'new');}
 function applyUi(){
   const on=uiPref()!=='old'&&!wideMq.matches;
@@ -3406,13 +3427,14 @@ function uiRender(){
   if(!UI.on||UI.mode!=='work') return;
   const p=S.cur;if(!p) return;
   const simple=vo(p),camOn=$('#tab-cam').classList.contains('active');
-  const sig=[UI.step,UI.overview,simple,camOn,p.id,p.anchors.length,p.routes.length,p.scaleCm,!!p.fin,S.layer,p.name,p.obj,p.level,p.room].join('|');
+  const sig=[UI.step,UI.overview,simple,camOn,p.id,p.anchors.length,p.routes.length,p.scaleCm,p.scaleA,p.scaleB,!!p.fin,S.layer,p.name,p.obj,p.level,p.room].join('|');
   if(sig===UI.sig) return;UI.sig=sig;
   $('#stCrumb').textContent=[p.obj,p.level,p.room,p.name].filter(Boolean).join(' › ')||p.name;
   const pr=$('#stProg');pr.replaceChildren();
   for(let n=1;n<=6;n++){const d=n<6&&stepDone(p,n);pr.append(el('button',{class:(UI.step===n&&!UI.overview)?'c':(d?'d':''),'aria-label':'Шаг '+n+': '+STEPS[n-1][0],onclick:()=>goStep(n)},String(n)));}
   const n=UI.step;
   $('#stLbl').replaceChildren(UI.overview?el('b',null,'Где остановились'):document.createTextNode('Шаг '+n+' из 6'),...(UI.overview?[]:[el('b',null,STEPS[n-1][1])]));
+  const sc=$('#stScale');sc.hidden=!(n===4&&p.scaleCm>0&&!UI.overview&&!simple);sc.textContent='Исправить масштаб ('+scaleLbl(p)+': '+fmtLen(p.scaleCm)+')';
   const seg=$('#stSeg');seg.hidden=!(simple||(n===5&&!UI.overview));
   $('#stDraw').className=camOn?'':'on';$('#stCam').className=camOn?'on':'';
   // подвал
@@ -3454,6 +3476,7 @@ function uiRender(){
   }else wk.hidden=true;
 }
 $('#stBack').addEventListener('click',()=>uiHome());
+$('#stScale').addEventListener('click',async()=>{await askScale();UI.sig='';uiRender();});
 $('#stList').addEventListener('click',()=>{if(CAM.mode!=='off') camStop();if(!$('#tab-draw').classList.contains('active')) switchTab('draw');UI.overview=true;UI.sig='';uiRender();});
 $('#stDraw').addEventListener('click',()=>{if(!$('#tab-draw').classList.contains('active')) switchTab('draw');UI.sig='';uiRender();});
 $('#stCam').addEventListener('click',()=>{switchTab('cam');UI.sig='';uiRender();});
